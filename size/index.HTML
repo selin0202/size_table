@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://unpkg.com/html-to-image"></script>
+    <title>아이진단 기반 사이즈 생성기</title>
+
+    <style>
+        :root {
+            --blue: #7eb9e2;
+            --bg-gray: #f7f8f9;
+            --light-blue: #f1f7fc;
+            --yellow: #fff6df;
+            --line: #f0f0f0;
+            --text: #333;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Malgun Gothic", sans-serif;
+            background: #f0f2f5;
+            padding: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: flex-start;
+            justify-content: center;
+        }
+
+        .capture-container {
+            display: none;
+            width: 100%;
+            max-width: 820px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+        }
+
+        .capture-container.active {
+            display: block;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .diagram {
+            flex: 1;
+            text-align: center;
+        }
+
+        .diagram img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .table-area {
+            flex: 2;
+        }
+
+        .save-wrapper {
+            width: 100%;
+            margin-top: 50px;
+        }
+
+        #save-btn {
+            background: var(--blue);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1.1rem;
+        }
+
+        .category-container {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .cat-item {
+            width: 100%;
+            border-radius: 20px;
+            overflow: hidden;
+            background: white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .cat-btn {
+            width: 100%;
+            padding: 24px 20px;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+            text-align: center;
+            display: block;
+        }
+
+        .cat-item:nth-child(1) .cat-btn,
+        .cat-item:nth-child(2) .cat-btn,
+        .cat-item:nth-child(4) .cat-btn {
+            background: #eef4fa;
+            color: #2480e8;
+        }
+
+        .cat-item:nth-child(3) .cat-btn {
+            background: #f3ead1;
+            color: #e39b13;
+        }
+
+        .size-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease-out;
+            background: white;
+        }
+
+        .cat-item.active .size-content {
+            max-height: 2000px;
+            border-top: 1px solid #eee;
+        }
+
+        .table-wrapper {
+            padding: 18px;
+            border: 1px dashed #90c4f0;
+            margin: 18px;
+            border-radius: 18px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: center;
+            table-layout: fixed;
+        }
+
+        th {
+            background: #f7f7f7;
+            font-weight: 600;
+            color: #333;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            font-size: 0.95rem;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid var(--line);
+            font-size: 0.9rem;
+            font-weight: normal;
+        }
+
+        .field-name {
+            font-weight: 500;
+            color: #555;
+        }
+
+        .size-value {
+            font-family: Arial, sans-serif;
+            font-weight: 500;
+            color: #2b2b2b;
+        }
+
+        .notice {
+            font-size: 0.75rem;
+            color: #999;
+            line-height: 1.6;
+            padding: 10px;
+            text-align: left;
+        }
+
+        .label-input {
+            width: 100%;
+            min-width: 90px;
+            max-width: 180px;
+            border: 1px solid #7eb9e2;
+            background: #ffffff;
+            text-align: center;
+            font-size: 0.95rem;
+            font-weight: bold;
+            font-family: Arial, "Malgun Gothic", sans-serif;
+            color: #333;
+            padding: 8px 10px;
+            border-radius: 8px;
+            transition: all 0.2s ease-in-out;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .size-input,
+        .header-input {
+            width: 72px;
+            border: 1px solid #7eb9e2;
+            background: #ffffff;
+            text-align: center;
+            font-size: 0.95rem;
+            font-weight: bold;
+            font-family: Arial, "Malgun Gothic", sans-serif;
+            color: #333;
+            padding: 8px 10px;
+            border-radius: 8px;
+            transition: all 0.2s ease-in-out;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .size-input:hover,
+        .label-input:hover,
+        .header-input:hover {
+            border-color: #5da7d6;
+            background-color: #fbfdff;
+        }
+
+        .size-input:focus,
+        .label-input:focus,
+        .header-input:focus {
+            outline: none;
+            background-color: #fff;
+            box-shadow: 0 0 0 2px #7eb9e2;
+        }
+
+        .size-input::-webkit-outer-spin-button,
+        .size-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .add-row-area {
+            margin-top: 14px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .add-btn,
+        .remove-btn,
+        .toggle-btn,
+        .remove-col-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .add-btn {
+            background: #7eb9e2;
+            color: #fff;
+        }
+
+        .remove-btn,
+        .remove-col-btn {
+            background: #f3f3f3;
+            color: #444;
+        }
+
+        .toggle-btn {
+            background: #eceff3;
+            color: #333;
+        }
+
+        .header-cell-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .col-remove-inline {
+            border: none;
+            background: transparent;
+            color: #999;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 0;
+            line-height: 1;
+        }
+
+        .preview-col-hidden,
+        .input-col-hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 1200px) {
+            body {
+                flex-direction: column;
+            }
+
+            .capture-container,
+            .category-container {
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 왼쪽 미리보기 -->
+    <div style="position: sticky; top: 20px;
+    align-self: flex-start;">
+    <div class="capture-container active" id="cap-short">
+        <div class="flex-row">
+            <div class="diagram">
+                <img src="./KakaoTalk_20260415_041422732.png" alt="반팔 티셔츠 측정가이드" />
+            </div>
+            <div class="table-area">
+                <table>
+                    <thead id="preview-short-head"></thead>
+                    <tbody id="preview-short-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="notice">
+            사이즈는 원단 측정 방법에 따라 2~3cm 오차 가능성이 있습니다.<br />
+            상품에 부착된 케어라벨 사이즈는 실측사이즈와 무관하며, 단순 변심으로 분류됩니다.
+        </div>
+    </div>
+
+    <div class="capture-container" id="cap-long">
+        <div class="flex-row">
+            <div class="diagram">
+                <img src="./긴팔.png" alt="긴팔 티셔츠 측정가이드" />
+            </div>
+            <div class="table-area">
+                <table>
+                    <thead id="preview-long-head"></thead>
+                    <tbody id="preview-long-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="notice">
+            사이즈는 원단 측정 방법에 따라 2~3cm 오차 가능성이 있습니다.<br />
+            상품에 부착된 케어라벨 사이즈는 실측사이즈와 무관하며, 단순 변심으로 분류됩니다.
+        </div>
+    </div>
+
+    <div class="capture-container" id="cap-pants">
+        <div class="flex-row">
+            <div class="diagram">
+                <img src="./pants.png" alt="긴바지 측정가이드" onerror="this.src='./tshirt.png'" />
+            </div>
+            <div class="table-area">
+                <table>
+                    <thead id="preview-pants-head"></thead>
+                    <tbody id="preview-pants-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="notice">
+            사이즈는 원단 측정 방법에 따라 2~3cm 오차 가능성이 있습니다.<br />
+            상품에 부착된 케어라벨 사이즈는 실측사이즈와 무관하며, 단순 변심으로 분류됩니다.
+        </div>
+    </div>
+
+    <div class="capture-container" id="cap-onepiece">
+        <div class="flex-row">
+            <div class="diagram">
+                <img src="./onepiece.png" alt="원피스 측정가이드" onerror="this.src='./tshirt.png'" />
+            </div>
+            <div class="table-area">
+                <table>
+                    <thead id="preview-onepiece-head"></thead>
+                    <tbody id="preview-onepiece-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="notice">
+            사이즈는 원단 측정 방법에 따라 2~3cm 오차 가능성이 있습니다.<br />
+            상품에 부착된 케어라벨 사이즈는 실측사이즈와 무관하며, 단순 변심으로 분류됩니다.
+        </div>
+    </div>
+    
+    <div class="save-wrapper">
+        <button id="save-btn" type="button">결과 이미지로 저장하기</button>
+    </div>
+    </div>
+
+    <!-- 오른쪽 입력 영역 -->
+    <div class="category-container">
+
+        <div class="cat-item">
+            <button class="cat-btn" type="button" onclick="openCategory(this, 'short')">반팔 티셔츠</button>
+            <div class="size-content">
+                <div class="table-wrapper">
+                    <table>
+                        <thead id="input-short-head"></thead>
+                        <tbody id="size_tshirt"></tbody>
+                    </table>
+
+                    <div class="add-row-area">
+                        <button class="add-btn" type="button" onclick="addRow('short')">행 +</button>
+                        <button class="add-btn" type="button" onclick="addSizeColumn('short')">열 +</button>
+                        <button class="toggle-btn" type="button" onclick="removeLastSizeColumn('short')">열 -</button>
+                    </div>
+
+                    <p class="notice">
+                        사이즈는 원단 측정 방법에 따라 2~3cm 오차 가능성이 있습니다.<br />
+                        항목 이름과 숫자를 클릭하여 자유롭게 수정하세요.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="cat-item">
+            <button class="cat-btn" type="button" onclick="openCategory(this, 'long')">긴팔 티셔츠</button>
+            <div class="size-content">
+                <div class="table-wrapper">
+                    <table>
+                        <thead id="input-long-head"></thead>
+                        <tbody id="size_longTshirt"></tbody>
+                    </table>
+
+                    <div class="add-row-area">
+                        <button class="add-btn" type="button" onclick="addRow('long')">행 +</button>
+                        <button class="add-btn" type="button" onclick="addSizeColumn('long')">열 +</button>
+                        <button class="toggle-btn" type="button" onclick="removeLastSizeColumn('long')">열 -</button>
+                    </div>
+
+                    <p class="notice">
+                        사이즈는 원단 측정 방법에 따라 2~3cm 오차 가능성이 있습니다.<br />
+                        항목 이름과 숫자를 클릭하여 자유롭게 수정하세요.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="cat-item">
+            <button class="cat-btn" type="button" onclick="openCategory(this, 'pants')">긴바지</button>
+            <div class="size-content">
+                <div class="table-wrapper">
+                    <table>
+                        <thead id="input-pants-head"></thead>
+                        <tbody id="size_pants"></tbody>
+                    </table>
+
+                    <div class="add-row-area">
+                        <button class="add-btn" type="button" onclick="addRow('pants')">행 +</button>
+                        <button class="add-btn" type="button" onclick="addSizeColumn('pants')">열 +</button>
+                        <button class="toggle-btn" type="button" onclick="removeLastSizeColumn('pants')">열 -</button>
+                    </div>
+
+                    <p class="notice">
+                        사이즈는 원단 측정 방법에 따라 2~3cm 오차 가능성이 있습니다.<br />
+                        항목 이름과 숫자를 클릭하여 자유롭게 수정하세요.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="cat-item">
+            <button class="cat-btn" type="button" onclick="openCategory(this, 'onepiece')">원피스</button>
+            <div class="size-content">
+                <div class="table-wrapper">
+                    <table>
+                        <thead id="input-onepiece-head"></thead>
+                        <tbody id="size_onepiece"></tbody>
+                    </table>
+
+                    <div class="add-row-area">
+                        <button class="add-btn" type="button" onclick="addRow('onepiece')">행 +</button>
+                        <button class="add-btn" type="button" onclick="addSizeColumn('onepiece')">열 +</button>
+                        <button class="toggle-btn" type="button" onclick="removeLastSizeColumn('onepiece')">열 -</button>
+                    </div>
+
+                    <p class="notice">
+                        사이즈는 원단 측정 방법에 따라 2~3cm 오차 가능성이 있습니다.<br />
+                        항목 이름과 숫자를 클릭하여 자유롭게 수정하세요.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+  <script>
+    const typeMap = {
+        short: {
+            title: '반팔 티셔츠',
+            inputBody: 'size_tshirt',
+            previewBody: 'preview-short-body',
+            captureId: 'cap-short',
+            inputHead: 'input-short-head',
+            previewHead: 'preview-short-head',
+            sizes: ['55', '66', '77'],
+            rows: [
+                { label: '가슴단면', values: ['52', '54', '56'] },
+                { label: '소매길이', values: ['32', '33', '34'] },
+                { label: '어깨넓이', values: ['15', '16', '17'] },
+                { label: '총장', values: ['52', '53', '54'] }
+            ]
+        },
+        long: {
+            title: '긴팔 티셔츠',
+            inputBody: 'size_longTshirt',
+            previewBody: 'preview-long-body',
+            captureId: 'cap-long',
+            inputHead: 'input-long-head',
+            previewHead: 'preview-long-head',
+            sizes: ['55', '66', '77'],
+            rows: [
+                { label: '가슴단면', values: ['48', '50', '52'] },
+                { label: '소매길이', values: ['58', '59', '60'] },
+                { label: '어깨넓이', values: ['39', '40', '41'] },
+                { label: '총장', values: ['62', '63', '64'] }
+            ]
+        },
+        pants: {
+            title: '긴바지',
+            inputBody: 'size_pants',
+            previewBody: 'preview-pants-body',
+            captureId: 'cap-pants',
+            inputHead: 'input-pants-head',
+            previewHead: 'preview-pants-head',
+            sizes: ['S', 'M', 'L'],
+            rows: [
+                { label: '허리단면', values: ['33', '35', '37'] },
+                { label: '힙단면', values: ['45', '47', '49'] },
+                { label: '밑위', values: ['28', '29', '30'] },
+                { label: '총장', values: ['102', '103', '104'] }
+            ]
+        },
+        onepiece: {
+            title: '원피스',
+            inputBody: 'size_onepiece',
+            previewBody: 'preview-onepiece-body',
+            captureId: 'cap-onepiece',
+            inputHead: 'input-onepiece-head',
+            previewHead: 'preview-onepiece-head',
+            sizes: ['55', '66', '77'],
+            rows: [
+                { label: '어깨넓이', values: ['36', '38', '40'] },
+                { label: '가슴단면', values: ['44', '46', '48'] },
+                { label: '허리단면', values: ['38', '40', '42'] },
+                { label: '총장', values: ['118', '120', '122'] }
+            ]
+        }
+    };
+
+    let currentType = 'short';
+    let isCapturing = false;
+
+    function openCategory(button, type) {
+        const currentItem = button.closest('.cat-item');
+        const isAlreadyOpen = currentItem.classList.contains('active');
+
+        document.querySelectorAll('.cat-item').forEach(item => {
+            item.classList.remove('active');
+        });
+
+        if (isAlreadyOpen) {
+            return;
+        }
+
+        currentItem.classList.add('active');
+
+        document.querySelectorAll('.capture-container').forEach(cap => {
+            cap.classList.remove('active');
+        });
+
+        const targetCapture = document.getElementById(typeMap[type].captureId);
+        if (targetCapture) {
+            targetCapture.classList.add('active');
+        }
+
+        currentType = type;
+        renderAll(type);
+    }
+
+    function renderInputHead(type) {
+        const config = typeMap[type];
+        const head = document.getElementById(config.inputHead);
+
+        let sizeHeaders = '';
+        config.sizes.forEach((size, index) => {
+            sizeHeaders += `
+                <th data-col-index="${index}">
+                    <div class="header-cell-wrap">
+                        <input type="text" class="header-input" value="${size}" onchange="changeSizeLabel('${type}', ${index}, this.value)">
+                        <button type="button" class="col-remove-inline" onclick="removeSizeColumn('${type}', ${index})">✕</button>
+                    </div>
+                </th>
+            `;
+        });
+
+        head.innerHTML = `
+            <tr>
+                <th>구분</th>
+                ${sizeHeaders}
+                <th>삭제</th>
+            </tr>
+        `;
+    }
+
+    function renderPreviewHead(type) {
+        const config = typeMap[type];
+        const head = document.getElementById(config.previewHead);
+
+        let sizeHeaders = '';
+        config.sizes.forEach(size => {
+            sizeHeaders += `<th>${size}</th>`;
+        });
+
+        head.innerHTML = `
+            <tr>
+                <th>구분</th>
+                ${sizeHeaders}
+            </tr>
+        `;
+    }
+
+    function renderInputBody(type) {
+        const config = typeMap[type];
+        const tbody = document.getElementById(config.inputBody);
+        tbody.innerHTML = '';
+
+        config.rows.forEach((row, rowIndex) => {
+            const tr = document.createElement('tr');
+
+            let valueCells = '';
+            config.sizes.forEach((_, colIndex) => {
+                const value = row.values[colIndex] ?? '';
+                valueCells += `
+                    <td>
+                        <input 
+                            type="number" 
+                            class="size-input" 
+                            value="${value}" 
+                            oninput="changeCellValue('${type}', ${rowIndex}, ${colIndex}, this.value)"
+                        />
+                    </td>
+                `;
+            });
+
+            tr.innerHTML = `
+                <td>
+                    <input 
+                        type="text" 
+                        class="label-input" 
+                        value="${row.label}" 
+                        placeholder="항목명"
+                        oninput="changeRowLabel('${type}', ${rowIndex}, this.value)"
+                    />
+                </td>
+                ${valueCells}
+                <td>
+                    <button class="remove-btn" type="button" onclick="removeRow('${type}', ${rowIndex})">-</button>
+                </td>
+            `;
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderPreviewBody(type) {
+        const config = typeMap[type];
+        const tbody = document.getElementById(config.previewBody);
+        tbody.innerHTML = '';
+
+        config.rows.forEach(row => {
+            const tr = document.createElement('tr');
+
+            let valueCells = '';
+            config.sizes.forEach((_, colIndex) => {
+                const value = row.values[colIndex] ?? '';
+                valueCells += `<td class="size-value">${value}</td>`;
+            });
+
+            tr.innerHTML = `
+                <td class="field-name">${row.label}</td>
+                ${valueCells}
+            `;
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderAll(type) {
+        renderInputHead(type);
+        renderPreviewHead(type);
+        renderInputBody(type);
+        renderPreviewBody(type);
+    }
+
+    function changeRowLabel(type, rowIndex, value) {
+        typeMap[type].rows[rowIndex].label = value;
+        renderPreviewBody(type);
+    }
+
+    function changeCellValue(type, rowIndex, colIndex, value) {
+        typeMap[type].rows[rowIndex].values[colIndex] = value;
+        renderPreviewBody(type);
+    }
+
+    function changeSizeLabel(type, colIndex, value) {
+        typeMap[type].sizes[colIndex] = value || '';
+        renderInputHead(type);
+        renderPreviewHead(type);
+    }
+
+    function addRow(type) {
+        const config = typeMap[type];
+        const emptyValues = config.sizes.map(() => '');
+        config.rows.push({
+            label: '',
+            values: emptyValues
+        });
+        renderAll(type);
+    }
+
+    function removeRow(type, rowIndex) {
+        typeMap[type].rows.splice(rowIndex, 1);
+        renderAll(type);
+    }
+
+    function addSizeColumn(type) {
+        const config = typeMap[type];
+        const nextLabel = `SIZE${config.sizes.length + 1}`;
+        config.sizes.push(nextLabel);
+
+        config.rows.forEach(row => {
+            row.values.push('');
+        });
+
+        renderAll(type);
+    }
+
+    function removeSizeColumn(type, colIndex) {
+        const config = typeMap[type];
+
+        if (config.sizes.length <= 1) {
+            alert('사이즈 열은 최소 1개는 있어야 합니다.');
+            return;
+        }
+
+        config.sizes.splice(colIndex, 1);
+
+        config.rows.forEach(row => {
+            row.values.splice(colIndex, 1);
+        });
+
+        renderAll(type);
+    }
+
+    function removeLastSizeColumn(type) {
+        const config = typeMap[type];
+
+        if (config.sizes.length <= 1) {
+            alert('사이즈 열은 최소 1개는 있어야 합니다.');
+            return;
+        }
+
+        removeSizeColumn(type, config.sizes.length - 1);
+    }
+
+    document.getElementById('save-btn').addEventListener('click', function () {
+        if (isCapturing) return;
+        isCapturing = true;
+
+        const activeCapture = document.querySelector('.capture-container.active');
+        if (!activeCapture) {
+            isCapturing = false;
+            return;
+        }
+
+        htmlToImage.toPng(activeCapture, {
+            pixelRatio: 2,
+            cacheBust: true
+        }).then(dataUrl => {
+            const link = document.createElement('a');
+            link.download = `size-guide-${currentType}.png`;
+            link.href = dataUrl;
+            link.click();
+            isCapturing = false;
+        }).catch(error => {
+            console.error('이미지 저장 실패:', error);
+            alert('이미지 저장 중 문제가 발생했습니다.');
+            isCapturing = false;
+        });
+    });
+
+    Object.keys(typeMap).forEach(type => {
+        renderAll(type);
+    });
+</script>
+</body>
+
+</html>
